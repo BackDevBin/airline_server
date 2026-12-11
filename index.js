@@ -67,6 +67,38 @@ async function run() {
 
     // add ticket
 
+    
+// Update Flight
+
+app.put("/search/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const updatedFlight = req.body;
+
+    const query = { _id: new ObjectId(id) };
+
+    delete updatedFlight._id;
+
+    const updateDoc = {
+      $set: updatedFlight,
+    };
+
+    const result = await SearchFlightCollection.updateOne(
+      query,
+      updateDoc
+    );
+
+    res.send(result);
+  } catch (error) {
+    console.error(error);
+    res.status(500).send({
+      message: "Flight update failed",
+    });
+  }
+});
+
+
+
     app.post("/ticket", async (req, res) => {
       const ticket = req.body;
       const result = await TicketCollection.insertOne(ticket);
