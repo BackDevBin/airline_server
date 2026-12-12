@@ -7,6 +7,11 @@ const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
 const app = express();
 
+
+app.get("/test", (req, res) => {
+  res.send("Vercel Express Routing Working!");
+});
+
 // Middleware
 app.use(cors());
 app.use(express.json());
