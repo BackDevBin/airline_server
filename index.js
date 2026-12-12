@@ -1,18 +1,17 @@
-
 const express = require("express");
+const app = express();
 const cors = require("cors");
 require("dotenv").config();
+const port = process.env.PORT || 5000;
 
-const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
-
-const app = express();
-
+// midileware
 app.use(cors());
 app.use(express.json());
 
-// MongoDB connection
-const uri = `mongodb+srv://${encodeURIComponent(process.env.Db_user)}:${encodeURIComponent(process.env.Db_pass)}@cluster0.64cauca.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+const uri = `mongodb+srv://${process.env.Db_user}:${process.env.Db_pass}@cluster0.64cauca.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
+// Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
@@ -21,156 +20,151 @@ const client = new MongoClient(uri, {
   },
 });
 
-let dbConnection;
-
-const connectDB = async () => {
-  if (!dbConnection) {
-    dbConnection = client.connect().catch((error) => {
-      dbConnection = null;
-      throw error;
-    });
-  }
-
-  await dbConnection;
-};
-
-// Ensure database connection before handling API requests
-app.use(async (req, res, next) => {
+async function run() {
   try {
-    await connectDB();
-    next();
-  } catch (error) {
-    console.error("MongoDB connection error:", error);
-    res.status(500).send({ message: "Database connection failed" });
-  }
-});
+    // Connect the client to the server	(optional starting in v4.7)
+    await client.connect();
 
-// Database collections
-const hotFlightCollection = client
-  .db("AirlineDb")
-  .collection("flight_info");
+    const hotFlightCollection = client
+      .db("AirlineDb")
+      .collection("flight_info");
+    const TicketCollection = client.db("AirlineDb").collection("Ticket_info");
 
-const TicketCollection = client
-  .db("AirlineDb")
-  .collection("Ticket_info");
+    const SearchFlightCollection = client
+      .db("AirlineDb")
+      .collection("flight_Shedule");
 
-const SearchFlightCollection = client
-  .db("AirlineDb")
-  .collection("flight_Shedule");
+    app.get("/flight", async (req, res) => {
+      const result = await hotFlightCollection.find().toArray();
+      res.send(result);
+    });
 
-// Home route
-app.get("/", (req, res) => {
-  res.send("Air Server Start");
-});
+    app.get("/search", async (req, res) => {
+      const result = await SearchFlightCollection.find().toArray();
+      res.send(result);
+    });
 
-// Get hot flights
-app.get("/flight", async (req, res) => {
-  const result = await hotFlightCollection.find().toArray();
-  res.send(result);
-});
+    app.get("/search/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await SearchFlightCollection.findOne(query);
+      res.send(result);
+    });
 
-// Get all flights
-app.get("/search", async (req, res) => {
-  const result = await SearchFlightCollection.find().toArray();
-  res.send(result);
-});
+    app.post("/search", async (req, res) => {
+      const flight = req.body;
+      const result = await SearchFlightCollection.insertOne(flight);
 
-// Get single flight
-app.get("/search/:id", async (req, res) => {
-  const result = await SearchFlightCollection.findOne({
-    _id: new ObjectId(req.params.id),
-  });
+      res.send(result);
+    });
 
-  res.send(result);
-});
+    app.delete("/search/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const deleteItem = await SearchFlightCollection.deleteOne(query);
+      res.send(deleteItem);
+    });
 
-// Add flight
-app.post("/search", async (req, res) => {
-  const result = await SearchFlightCollection.insertOne(req.body);
-  res.send(result);
-});
+    // add ticket
 
-// Delete flight
-app.delete("/search/:id", async (req, res) => {
-  const result = await SearchFlightCollection.deleteOne({
-    _id: new ObjectId(req.params.id),
-  });
+    
+// Update Flight
 
-  res.send(result);
-});
-
-// Update flight
 app.put("/search/:id", async (req, res) => {
   try {
-    const updatedFlight = { ...req.body };
+    const id = req.params.id;
+    const updatedFlight = req.body;
+
+    const query = { _id: new ObjectId(id) };
+
     delete updatedFlight._id;
 
+    const updateDoc = {
+      $set: updatedFlight,
+    };
+
     const result = await SearchFlightCollection.updateOne(
-      { _id: new ObjectId(req.params.id) },
-      { $set: updatedFlight }
+      query,
+      updateDoc
     );
 
     res.send(result);
   } catch (error) {
     console.error(error);
-    res.status(500).send({ message: "Flight update failed" });
+    res.status(500).send({
+      message: "Flight update failed",
+    });
   }
 });
 
-// Add ticket
-app.post("/ticket", async (req, res) => {
-  const result = await TicketCollection.insertOne(req.body);
-  res.send(result);
-});
 
-// Get all tickets
-app.get("/ticket", async (req, res) => {
-  const result = await TicketCollection.find().toArray();
-  res.send(result);
-});
 
-// Delete ticket
-app.delete("/ticket/:id", async (req, res) => {
-  const result = await TicketCollection.deleteOne({
-    _id: new ObjectId(req.params.id),
-  });
+    app.post("/ticket", async (req, res) => {
+      const ticket = req.body;
+      const result = await TicketCollection.insertOne(ticket);
+      console.log(ticket);
+      res.send(result);
+    });
 
-  res.send(result);
-});
+    app.get("/ticket", async (req, res) => {
+      const result = await TicketCollection.find().toArray();
+      res.send(result);
+    });
 
-// Get single ticket
-app.get("/ticket/:id", async (req, res) => {
-  const result = await TicketCollection.findOne({
-    _id: new ObjectId(req.params.id),
-  });
+    app.delete("/ticket/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const deleteItem = await TicketCollection.deleteOne(query);
+      res.send(deleteItem);
+    });
 
-  res.send(result);
-});
+    app.get("/ticket/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await TicketCollection.findOne(query);
+      res.send(result);
+    });
 
-// Update ticket
-app.put("/ticket/:id", async (req, res) => {
-  try {
-    const updateToy = req.body;
+    // Updated toy
 
-    const result = await TicketCollection.updateOne(
-      { _id: new ObjectId(req.params.id) },
-      {
+    app.put("/ticket/:id", async (req, res) => {
+      const id = req.params.id;
+      const updateToy = req.body;
+      const query = { _id: new ObjectId(id) };
+      const options = { upsert: true };
+
+      const setUpdateToy = {
         $set: {
           phn: updateToy.phn,
           flight_class_type: updateToy.flight_class_type,
           airport_name: updateToy.airport_name,
           departure_date: updateToy.departure_date,
         },
-      },
-      { upsert: true }
-    );
+      };
+      const result = await TicketCollection.updateOne(
+        query,
+        setUpdateToy,
+        options
+      );
+      res.send(result);
+    });
 
-    res.send(result);
-  } catch (error) {
-    console.error(error);
-    res.status(500).send({ message: "Ticket update failed" });
+    // Send a ping to confirm a successful connection
+    await client.db("admin").command({ ping: 1 });
+    console.log(
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
+  } finally {
+    // Ensures that the client will close when you finish/error
+    //await client.close();
   }
+}
+run().catch(console.dir);
+
+app.get("/", (req, res) => {
+  res.send("Air Server Start");
 });
 
-// Export Express app for Vercel
-module.exports = app;
+app.listen(port, () => {
+  console.log(`Air server port: ${port}`);
+});
